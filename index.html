@@ -51,7 +51,24 @@
       const [swipingId, setSwipingId] = useState(null);
       const [longPressTimer, setLongPressTimer] = useState(null);
 
-      const colors = ['#FF3B3B', '#FF8585', '#FFD93D', '#F5E663', '#2D2D2D', '#FFFFFF', '#FF69B4'];
+      const colors = [
+        '#FF3B3B', // Hot Red
+        '#FF8585', // Coral
+        '#FFD93D', // Electric Yellow
+        '#F5E663', // Lemon
+        '#00D9FF', // Cyan Blue
+        '#0066FF', // Royal Blue
+        '#6B3FFF', // Electric Violet
+        '#B026FF', // Neon Purple
+        '#FF1493', // Hot Pink
+        '#00FF88', // Neon Green
+        '#FF6B00', // Street Orange
+        '#2D2D2D', // Black
+        '#FFFFFF', // White
+        '#FFE600', // Taxi Yellow
+        '#E91E63', // Magenta
+        '#1DE9B6'  // Turquoise
+      ];
 
       useEffect(() => {
         localStorage.setItem('vaults', JSON.stringify(vaults));
@@ -375,7 +392,7 @@
 
           <div style={{ display: 'grid', gridTemplateColumns: 'repeat(2, 1fr)', gap: '15px', marginBottom: '40px' }}>
             {vaults.map((vault, index) => {
-              const isLight = vault.color === '#FFD93D' || vault.color === '#F5E663' || vault.color === '#FFFFFF';
+              const isLight = vault.color === '#FFD93D' || vault.color === '#F5E663' || vault.color === '#FFFFFF' || vault.color === '#FFE600' || vault.color === '#00FF88' || vault.color === '#1DE9B6';
               const textColor = isLight ? '#000' : '#FFF';
               const patterns = ['corner-frame', 'side-stripe', 'diagonal-bars', 'dotted-outline'];
               const pattern = patterns[index % patterns.length];
