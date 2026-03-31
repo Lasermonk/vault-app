@@ -1,0 +1,670 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <title>VAULT</title>
+  <style>
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+    body { 
+      font-family: 'Courier New', monospace; 
+      background: #0A0A0A; 
+      color: #FFF;
+      overflow-x: hidden;
+      -webkit-font-smoothing: antialiased;
+      touch-action: manipulation;
+    }
+    .app { min-height: 100vh; }
+  </style>
+</head>
+<body>
+  <div id="root"></div>
+
+  <script crossorigin src="https://unpkg.com/react@18/umd/react.production.min.js"></script>
+  <script crossorigin src="https://unpkg.com/react-dom@18/umd/react-dom.production.min.js"></script>
+  <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+
+  <script type="text/babel">
+    const { useState, useEffect } = React;
+
+    const VaultApp = () => {
+      const [vaults, setVaults] = useState(() => {
+        const saved = localStorage.getItem('vaults');
+        return saved ? JSON.parse(saved) : [
+          { id: 'v1', name: 'MOVIES', color: '#FF3B3B', category: 'FILM', entries: [] },
+          { id: 'v2', name: 'APP IDEAS', color: '#FFD93D', category: 'TECH', entries: [] }
+        ];
+      });
+      const [currentVault, setCurrentVault] = useState(null);
+      const [showNewVault, setShowNewVault] = useState(false);
+      const [showNewEntry, setShowNewEntry] = useState(false);
+      const [newVaultName, setNewVaultName] = useState('');
+      const [newVaultColor, setNewVaultColor] = useState('#FF3B3B');
+      const [newVaultCategory, setNewVaultCategory] = useState('');
+      const [newEntryTitle, setNewEntryTitle] = useState('');
+      const [editingEntry, setEditingEntry] = useState(null);
+      const [touchStart, setTouchStart] = useState(null);
+      const [touchEnd, setTouchEnd] = useState(null);
+      const [swipingId, setSwipingId] = useState(null);
+      const [longPressTimer, setLongPressTimer] = useState(null);
+
+      const colors = ['#FF3B3B', '#FF8585', '#FFD93D', '#F5E663', '#2D2D2D', '#FFFFFF', '#FF69B4'];
+
+      useEffect(() => {
+        localStorage.setItem('vaults', JSON.stringify(vaults));
+      }, [vaults]);
+
+      const generateId = () => {
+        const chars = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789';
+        return Array.from({ length: 8 }, () => chars[Math.floor(Math.random() * chars.length)]).join('');
+      };
+
+      const getTimestamp = () => {
+        const now = new Date();
+        return now.toISOString().slice(0, 19).replace('T', '_');
+      };
+
+      const getVaultIcon = (vaultName) => {
+        const name = vaultName.toLowerCase();
+        if (name.includes('eat') || name.includes('food') || name.includes('restaurant') || name.includes('meal')) return '🍿';
+        if (name.includes('movie') || name.includes('film') || name.includes('cinema')) return '🎬';
+        if (name.includes('idea') || name.includes('brain') || name.includes('creative')) return '💡';
+        if (name.includes('travel') || name.includes('place') || name.includes('trip')) return '✈️';
+        if (name.includes('book') || name.includes('read')) return '📚';
+        if (name.includes('music') || name.includes('song')) return '🎵';
+        if (name.includes('work') || name.includes('project')) return '💼';
+        if (name.includes('fit') || name.includes('health') || name.includes('gym')) return '💪';
+        if (name.includes('shop') || name.includes('buy')) return '🛍️';
+        if (name.includes('goal') || name.includes('achieve')) return '🎯';
+        if (name.includes('code') || name.includes('dev') || name.includes('tech') || name.includes('app')) return '⚡';
+        return '◆';
+      };
+
+      const addVault = () => {
+        if (!newVaultName.trim()) return;
+        const vault = {
+          id: 'v' + Date.now(),
+          name: newVaultName.toUpperCase(),
+          color: newVaultColor,
+          category: newVaultCategory.toUpperCase() || 'MISC',
+          entries: []
+        };
+        setVaults([...vaults, vault]);
+        setNewVaultName('');
+        setNewVaultCategory('');
+        setShowNewVault(false);
+      };
+
+      const addEntry = () => {
+        if (!newEntryTitle.trim() || !currentVault) return;
+        const entry = {
+          id: 'e' + Date.now(),
+          title: newEntryTitle.toUpperCase(),
+          entryId: generateId(),
+          timestamp: getTimestamp(),
+          priority: Math.random() > 0.5 ? 'PRIORITY_ARCHIVE' : 'CLASSIFIED'
+        };
+        const updated = vaults.map(v =>
+          v.id === currentVault.id ? { ...v, entries: [...v.entries, entry] } : v
+        );
+        setVaults(updated);
+        setCurrentVault({ ...currentVault, entries: [...currentVault.entries, entry] });
+        setNewEntryTitle('');
+        setShowNewEntry(false);
+      };
+
+      const deleteEntry = (entryId) => {
+        const updated = vaults.map(v =>
+          v.id === currentVault.id ? { ...v, entries: v.entries.filter(e => e.id !== entryId) } : v
+        );
+        setVaults(updated);
+        setCurrentVault({ ...currentVault, entries: currentVault.entries.filter(e => e.id !== entryId) });
+      };
+
+      const updateEntry = (entryId, newTitle) => {
+        const updated = vaults.map(v =>
+          v.id === currentVault.id ? {
+            ...v,
+            entries: v.entries.map(e => e.id === entryId ? { ...e, title: newTitle.toUpperCase() } : e)
+          } : v
+        );
+        setVaults(updated);
+        setCurrentVault({
+          ...currentVault,
+          entries: currentVault.entries.map(e => e.id === entryId ? { ...e, title: newTitle.toUpperCase() } : e)
+        });
+        setEditingEntry(null);
+      };
+
+      const handleTouchStart = (e, entryId) => {
+        setTouchStart(e.touches[0].clientX);
+        setTouchEnd(null);
+        const timer = setTimeout(() => setEditingEntry(entryId), 500);
+        setLongPressTimer(timer);
+      };
+
+      const handleTouchMove = (e, entryId) => {
+        if (longPressTimer) clearTimeout(longPressTimer);
+        setTouchEnd(e.touches[0].clientX);
+        const swipeDistance = touchStart - e.touches[0].clientX;
+        setSwipingId(swipeDistance > 50 ? entryId : null);
+      };
+
+      const handleTouchEnd = (entryId) => {
+        if (longPressTimer) clearTimeout(longPressTimer);
+        if (!touchStart || !touchEnd) {
+          setSwipingId(null);
+          return;
+        }
+        if (touchStart - touchEnd > 100) deleteEntry(entryId);
+        setSwipingId(null);
+      };
+
+      const getAllRecentEntries = () => {
+        const allEntries = [];
+        vaults.forEach(vault => {
+          vault.entries.forEach(entry => {
+            allEntries.push({ ...entry, vaultName: vault.name, vaultColor: vault.color });
+          });
+        });
+        return allEntries.sort((a, b) => b.id.localeCompare(a.id)).slice(0, 5);
+      };
+
+      if (showNewVault) {
+        return (
+          <div style={{ background: '#0A0A0A', minHeight: '100vh', color: '#FFF', padding: '20px' }}>
+            <div style={{ marginBottom: '30px' }}>
+              <div style={{ color: '#FF3B3B', fontSize: '14px', marginBottom: '10px' }}>INITIALIZE</div>
+              <div style={{ fontSize: '32px', fontWeight: 'bold', marginBottom: '10px' }}>
+                READY_THE<br/><span style={{ color: '#FFD93D', fontStyle: 'italic' }}>SIGNAL</span>
+              </div>
+              <div style={{ color: '#888', fontSize: '14px', lineHeight: '1.6' }}>
+                Establish a secure node in the encrypted network. Define your operational parameters below.
+              </div>
+            </div>
+
+            <div style={{ marginBottom: '20px' }}>
+              <div style={{ color: '#FFD93D', fontSize: '14px', marginBottom: '15px' }}>NAME_THE_ARCHIVE</div>
+              <input
+                value={newVaultName}
+                onChange={(e) => setNewVaultName(e.target.value)}
+                placeholder="VAULT_ID_092"
+                style={{
+                  width: '100%',
+                  background: '#1A1A1A',
+                  border: 'none',
+                  borderBottom: '3px solid #FF3B3B',
+                  color: '#FFF',
+                  fontSize: '24px',
+                  padding: '15px 0',
+                  fontFamily: 'monospace',
+                  outline: 'none'
+                }}
+              />
+            </div>
+
+            <div style={{ marginBottom: '30px' }}>
+              <div style={{ color: '#FFD93D', fontSize: '14px', marginBottom: '15px' }}>CATEGORY_TAG</div>
+              <input
+                value={newVaultCategory}
+                onChange={(e) => setNewVaultCategory(e.target.value)}
+                placeholder="FOOD / TECH / MISC"
+                style={{
+                  width: '100%',
+                  background: '#1A1A1A',
+                  border: 'none',
+                  borderBottom: '3px solid #FFD93D',
+                  color: '#FFF',
+                  fontSize: '18px',
+                  padding: '15px 0',
+                  fontFamily: 'monospace',
+                  outline: 'none'
+                }}
+              />
+            </div>
+
+            <div style={{ marginBottom: '40px' }}>
+              <div style={{ color: '#FFD93D', fontSize: '14px', marginBottom: '15px' }}>CHOOSE_SIGNAL_COLOR</div>
+              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', gap: '10px' }}>
+                {colors.map(c => (
+                  <div
+                    key={c}
+                    onClick={() => setNewVaultColor(c)}
+                    style={{
+                      aspectRatio: '1',
+                      background: c,
+                      cursor: 'pointer',
+                      border: newVaultColor === c ? '4px solid #FFF' : '2px solid #333'
+                    }}
+                  />
+                ))}
+              </div>
+            </div>
+
+            <button onClick={addVault} style={{
+              width: '100%', background: '#FFD93D', color: '#000', border: 'none',
+              padding: '20px', fontSize: '18px', fontWeight: 'bold', cursor: 'pointer', marginBottom: '10px'
+            }}>CONFIRM_ENTRY</button>
+            <button onClick={() => setShowNewVault(false)} style={{
+              width: '100%', background: 'transparent', color: '#666', border: '1px solid #333',
+              padding: '15px', fontSize: '14px', cursor: 'pointer'
+            }}>ABORT</button>
+          </div>
+        );
+      }
+
+      if (currentVault) {
+        return (
+          <div style={{ background: '#0A0A0A', minHeight: '100vh', color: '#FFF', paddingBottom: '80px' }}>
+            <div style={{ padding: '20px', paddingBottom: '10px' }}>
+              <button onClick={() => setCurrentVault(null)} style={{
+                background: 'transparent', border: 'none', color: '#888', fontSize: '24px', cursor: 'pointer'
+              }}>←</button>
+            </div>
+
+            {currentVault.entries.map(entry => (
+              <div
+                key={entry.id}
+                onTouchStart={(e) => handleTouchStart(e, entry.id)}
+                onTouchMove={(e) => handleTouchMove(e, entry.id)}
+                onTouchEnd={() => handleTouchEnd(entry.id)}
+                style={{
+                  background: '#1A1A1A',
+                  margin: '0 20px 20px',
+                  padding: '20px',
+                  borderLeft: `4px solid ${currentVault.color}`,
+                  position: 'relative',
+                  transform: swipingId === entry.id ? 'translateX(-100px)' : 'translateX(0)',
+                  transition: 'transform 0.3s',
+                  touchAction: 'pan-y'
+                }}
+              >
+                <div style={{ display: 'flex', alignItems: 'flex-start', marginBottom: '10px' }}>
+                  <div style={{ width: '12px', height: '12px', background: currentVault.color, marginRight: '10px', marginTop: '5px', flexShrink: 0 }} />
+                  {editingEntry === entry.id ? (
+                    <input
+                      autoFocus
+                      defaultValue={entry.title}
+                      onBlur={(e) => updateEntry(entry.id, e.target.value)}
+                      onKeyPress={(e) => e.key === 'Enter' && updateEntry(entry.id, e.target.value)}
+                      style={{
+                        background: 'transparent', border: 'none', color: '#FFF',
+                        fontSize: '20px', fontWeight: 'bold', fontFamily: 'monospace', outline: 'none', width: '100%'
+                      }}
+                    />
+                  ) : (
+                    <div style={{ fontSize: '20px', fontWeight: 'bold' }}>{entry.title}</div>
+                  )}
+                </div>
+                <div style={{ marginLeft: '22px' }}>
+                  <div style={{ fontSize: '12px', color: '#666', marginBottom: '5px' }}>
+                    ID: {entry.entryId} <span style={{ color: entry.priority === 'PRIORITY_ARCHIVE' ? '#FFD93D' : '#FF3B3B', marginLeft: '10px' }}>{entry.priority}</span>
+                  </div>
+                  <div style={{ fontSize: '11px', color: '#555', marginTop: '10px' }}>
+                    LOGGED_TIMESTAMP<br/>
+                    <span style={{ fontSize: '14px', color: '#FFF', marginTop: '3px', display: 'block' }}>{entry.timestamp}</span>
+                  </div>
+                </div>
+                {swipingId === entry.id && (
+                  <div style={{ position: 'absolute', right: '-80px', top: '50%', transform: 'translateY(-50%)', color: '#FF3B3B', fontSize: '24px' }}>
+                    DELETE →
+                  </div>
+                )}
+              </div>
+            ))}
+
+            <button onClick={() => setShowNewEntry(true)} style={{
+              width: 'calc(100% - 40px)', margin: '0 20px', background: '#FFD93D', color: '#000',
+              border: 'none', padding: '20px', fontSize: '16px', fontWeight: 'bold', cursor: 'pointer',
+              display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '10px'
+            }}>
+              <span style={{ fontSize: '24px' }}>+</span> ADD_ENTRY
+            </button>
+
+            {showNewEntry && (
+              <div style={{
+                position: 'fixed', top: 0, left: 0, right: 0, bottom: 0,
+                background: 'rgba(0,0,0,0.95)', padding: '40px 20px', zIndex: 100
+              }}>
+                <div style={{ color: '#FFD93D', fontSize: '14px', marginBottom: '15px' }}>NEW_ENTRY</div>
+                <input
+                  autoFocus
+                  value={newEntryTitle}
+                  onChange={(e) => setNewEntryTitle(e.target.value)}
+                  placeholder="Entry title..."
+                  style={{
+                    width: '100%', background: '#1A1A1A', border: 'none',
+                    borderBottom: '3px solid ' + currentVault.color, color: '#FFF',
+                    fontSize: '20px', padding: '15px 0', fontFamily: 'monospace', outline: 'none', marginBottom: '30px'
+                  }}
+                />
+                <button onClick={addEntry} style={{
+                  width: '100%', background: '#FFD93D', color: '#000', border: 'none',
+                  padding: '20px', fontSize: '16px', fontWeight: 'bold', cursor: 'pointer', marginBottom: '10px'
+                }}>CONFIRM_ENTRY</button>
+                <button onClick={() => { setShowNewEntry(false); setNewEntryTitle(''); }} style={{
+                  width: '100%', background: 'transparent', color: '#666', border: '1px solid #333',
+                  padding: '15px', fontSize: '14px', cursor: 'pointer'
+                }}>CANCEL</button>
+              </div>
+            )}
+          </div>
+        );
+      }
+
+      const recentActivity = getAllRecentEntries();
+
+      return (
+        <div style={{ background: '#0A0A0A', minHeight: '100vh', color: '#FFF', padding: '20px', paddingBottom: '100px' }}>
+          <div style={{ marginBottom: '30px' }}>
+            <div style={{ color: '#FF3B3B', fontSize: '12px', marginBottom: '5px' }}>LASER_VULT</div>
+            <div style={{ fontSize: '48px', fontWeight: 'bold', lineHeight: '1', marginBottom: '20px' }}>
+              COLLECTIVE<br/>INTELLIGENCE
+            </div>
+            <button onClick={() => setShowNewVault(true)} style={{
+              background: '#FFD93D', color: '#000', border: 'none',
+              padding: '15px 30px', fontSize: '16px', fontWeight: 'bold', cursor: 'pointer',
+              display: 'flex', alignItems: 'center', gap: '10px'
+            }}>
+              <span style={{ fontSize: '24px' }}>+</span> NEW_VAULT
+            </button>
+          </div>
+
+          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(2, 1fr)', gap: '15px', marginBottom: '40px' }}>
+            {vaults.map((vault, index) => {
+              const isLight = vault.color === '#FFD93D' || vault.color === '#F5E663' || vault.color === '#FFFFFF';
+              const textColor = isLight ? '#000' : '#FFF';
+              const patterns = ['corner-frame', 'side-stripe', 'diagonal-bars', 'dotted-outline'];
+              const pattern = patterns[index % patterns.length];
+
+              // Determine graphic style based on vault type
+              const vaultType = vault.name.toLowerCase();
+              let graphicOverlay = null;
+
+              // MOVIES - Film strip with corner frame
+              if (vaultType.includes('movie') || vaultType.includes('film')) {
+                graphicOverlay = (
+                  <>
+                    <div style={{
+                      position: 'absolute', top: '15px', left: '15px',
+                      width: '45px', height: '45px',
+                      borderTop: '5px solid #FFD93D',
+                      borderLeft: '5px solid #FFD93D'
+                    }} />
+                    <svg style={{
+                      position: 'absolute', top: '20px', right: '20px',
+                      width: '100px', height: '80px', opacity: 0.3
+                    }} viewBox="0 0 100 80">
+                      <rect x="0" y="0" width="100" height="80" fill="rgba(255,217,61,0.3)" rx="4"/>
+                      <rect x="5" y="5" width="15" height="15" fill="rgba(0,0,0,0.3)"/>
+                      <rect x="5" y="60" width="15" height="15" fill="rgba(0,0,0,0.3)"/>
+                      <rect x="80" y="5" width="15" height="15" fill="rgba(0,0,0,0.3)"/>
+                      <rect x="80" y="60" width="15" height="15" fill="rgba(0,0,0,0.3)"/>
+                    </svg>
+                    <div style={{
+                      position: 'absolute', bottom: '15px', right: '15px',
+                      width: '45px', height: '45px',
+                      borderBottom: '5px solid #FFD93D',
+                      borderRight: '5px solid #FFD93D'
+                    }} />
+                  </>
+                );
+              }
+              // APP IDEAS - Lightbulb with top accent
+              else if (vaultType.includes('app') || vaultType.includes('idea')) {
+                graphicOverlay = (
+                  <>
+                    <div style={{
+                      position: 'absolute', top: 0, left: 0, right: 0,
+                      height: '6px', background: '#FFD93D'
+                    }} />
+                    <div style={{
+                      position: 'absolute', top: '20px', right: '20px',
+                      fontSize: '48px', opacity: 0.25
+                    }}>💡</div>
+                    <div style={{
+                      position: 'absolute', top: '20px', right: '20px',
+                      fontSize: '11px', color: '#888', transform: 'rotate(90deg)',
+                      transformOrigin: 'top right', letterSpacing: '2px'
+                    }}>LOG</div>
+                  </>
+                );
+              }
+              // FOOD/EATS - Side stripe with food icon and badges
+              else if (vaultType.includes('eat') || vaultType.includes('food') || vaultType.includes('street')) {
+                graphicOverlay = (
+                  <>
+                    <div style={{
+                      position: 'absolute', top: 0, left: 0, bottom: 0,
+                      width: '8px', background: '#FF3B3B'
+                    }} />
+                    <div style={{
+                      position: 'absolute', top: '50%', left: '50%',
+                      transform: 'translate(-50%, -50%)',
+                      fontSize: '80px', opacity: 0.15
+                    }}>🍜</div>
+                    <div style={{
+                      position: 'absolute', bottom: '20px', left: '20px',
+                      display: 'flex', gap: '10px', alignItems: 'center'
+                    }}>
+                      <div style={{
+                        background: '#FF3B3B', color: '#FFF',
+                        padding: '6px 12px', fontSize: '11px', fontWeight: 'bold'
+                      }}>FOOD</div>
+                      <div style={{
+                        background: 'rgba(0,0,0,0.4)', color: '#FFF',
+                        padding: '6px 12px', fontSize: '11px'
+                      }}>12 LOC</div>
+                    </div>
+                  </>
+                );
+              }
+              // DEFAULT - Geometric patterns
+              else {
+                graphicOverlay = (
+                  <>
+                    {pattern === 'corner-frame' && (
+                      <>
+                        <div style={{
+                          position: 'absolute', top: '15px', left: '15px',
+                          width: '40px', height: '40px',
+                          borderTop: `4px solid ${isLight ? 'rgba(0,0,0,0.3)' : '#FFD93D'}`,
+                          borderLeft: `4px solid ${isLight ? 'rgba(0,0,0,0.3)' : '#FFD93D'}`
+                        }} />
+                      </>
+                    )}
+                    {pattern === 'side-stripe' && (
+                      <div style={{
+                        position: 'absolute', top: 0, left: 0, bottom: 0, width: '8px',
+                        background: isLight ? 'rgba(0,0,0,0.2)' : 'rgba(255,255,255,0.3)'
+                      }} />
+                    )}
+                    {pattern === 'diagonal-bars' && (
+                      <div style={{
+                        position: 'absolute', top: 0, right: 0,
+                        width: '100px', height: '100px', overflow: 'hidden'
+                      }}>
+                        {[0,1,2].map(i => (
+                          <div key={i} style={{
+                            position: 'absolute',
+                            width: '120%', height: '15px',
+                            background: isLight ? 'rgba(0,0,0,0.15)' : 'rgba(255,255,255,0.15)',
+                            transform: `rotate(45deg)`,
+                            top: `${i * 25}px`,
+                            right: '-20px'
+                          }} />
+                        ))}
+                      </div>
+                    )}
+                    <div style={{
+                      position: 'absolute', top: '50%', left: '50%',
+                      transform: 'translate(-50%, -50%)',
+                      fontSize: '64px', opacity: 0.12, pointerEvents: 'none'
+                    }}>{getVaultIcon(vault.name)}</div>
+                  </>
+                );
+              }
+
+              return (
+                <div
+                  key={vault.id}
+                  onClick={() => setCurrentVault(vault)}
+                  style={{
+                    background: vault.color,
+                    aspectRatio: '1',
+                    padding: '20px',
+                    cursor: 'pointer',
+                    display: 'flex',
+                    flexDirection: 'column',
+                    justifyContent: 'space-between',
+                    position: 'relative',
+                    overflow: 'hidden'
+                  }}
+                >
+                  {graphicOverlay}
+
+                  {/* Content */}
+                  <div style={{ position: 'relative', zIndex: 1 }}>
+                    <div style={{
+                      display: 'inline-block',
+                      background: isLight ? '#000' : vault.color === '#FF3B3B' ? '#FFD93D' : '#FF3B3B',
+                      color: isLight ? '#FFF' : '#000',
+                      padding: '4px 10px',
+                      fontSize: '10px',
+                      fontWeight: 'bold',
+                      marginBottom: '8px'
+                    }}>{vault.category || 'MISC'}</div>
+                    <div style={{ fontSize: '11px', opacity: 0.8 }}>
+                      {vault.entries.length.toString().padStart(3, '0')} {vault.entries.length === 1 ? 'ENTRY' : 'ENTRIES'}
+                    </div>
+                  </div>
+
+                  <div style={{
+                    fontSize: '28px', fontWeight: 'bold', fontStyle: 'italic',
+                    color: textColor, position: 'relative', zIndex: 1, lineHeight: '1.1'
+                  }}>
+                    {vault.name}
+                  </div>
+                </div>
+              );
+            })}
+
+            {/* Empty "Expand" card */}
+            <div style={{
+              background: '#1A1A1A',
+              aspectRatio: '1',
+              padding: '20px',
+              display: 'flex',
+              flexDirection: 'column',
+              alignItems: 'center',
+              justifyContent: 'center',
+              border: '3px dashed #333',
+              position: 'relative'
+            }}>
+              <div style={{
+                width: '50px', height: '50px',
+                border: '2px solid #555',
+                borderRadius: '8px',
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'center',
+                fontSize: '24px',
+                color: '#555',
+                marginBottom: '15px'
+              }}>+</div>
+              <div style={{ fontSize: '20px', color: '#666', fontWeight: 'bold', letterSpacing: '1px' }}>
+                EXPAND
+              </div>
+              <div style={{ fontSize: '11px', color: '#444', marginTop: '8px', letterSpacing: '1px' }}>
+                INIT_STREAM
+              </div>
+            </div>
+          </div>
+
+          {recentActivity.length > 0 && (
+            <div style={{ position: 'relative' }}>
+              <div style={{
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'space-between',
+                marginBottom: '20px'
+              }}>
+                <div style={{
+                  color: '#FF3B3B',
+                  fontSize: '24px',
+                  fontWeight: 'bold',
+                  letterSpacing: '2px'
+                }}>INTEL_FEED</div>
+                
+                <div style={{
+                  width: '60px',
+                  height: '60px',
+                  background: '#FF3B3B',
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  fontSize: '32px',
+                  fontWeight: 'bold',
+                  cursor: 'pointer'
+                }}>+</div>
+              </div>
+
+              {recentActivity.map((entry, idx) => {
+                const now = new Date();
+                const entryTime = new Date(parseInt(entry.id.substring(1)));
+                const diffMins = Math.floor((now - entryTime) / 60000);
+                const hours = String(Math.floor(diffMins / 60)).padStart(2, '0');
+                const mins = String(diffMins % 60).padStart(2, '0');
+                const timeStr = `${hours}:${mins}`;
+
+                return (
+                  <div
+                    key={entry.id}
+                    style={{
+                      background: '#1A1A1A',
+                      padding: '20px',
+                      marginBottom: '15px',
+                      borderLeft: `4px solid ${entry.vaultColor}`,
+                      display: 'flex',
+                      alignItems: 'center',
+                      gap: '15px'
+                    }}
+                  >
+                    <div style={{ fontSize: '16px', color: '#888', minWidth: '60px', fontWeight: 'bold' }}>
+                      {timeStr}
+                    </div>
+
+                    <div style={{
+                      width: '30px', height: '30px', borderRadius: '50%',
+                      border: `3px solid ${entry.vaultColor}`,
+                      display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0
+                    }}>
+                      <div style={{ fontSize: '16px' }}>{idx === 0 ? '⟳' : '+'}</div>
+                    </div>
+
+                    <div style={{ flex: 1 }}>
+                      <div style={{ fontSize: '14px', color: '#888', marginBottom: '3px' }}>
+                        {idx === 0 ? 'Updated' : 'New idea logged:'}
+                        <span style={{ color: entry.vaultColor, marginLeft: '5px', fontWeight: 'bold' }}>
+                          "{entry.title}"
+                        </span>
+                      </div>
+                      <div style={{ fontSize: '12px', color: '#666' }}>in {entry.vaultName}</div>
+                    </div>
+
+                    <div style={{ fontSize: '20px', color: '#555' }}>→</div>
+                  </div>
+                );
+              })}
+            </div>
+          )}
+        </div>
+      );
+    };
+
+    ReactDOM.render(<VaultApp />, document.getElementById('root'));
+  </script>
+</body>
+</html>
